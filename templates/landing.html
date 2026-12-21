@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}AQI Predictor | Air quality for 26 Indian cities{% endblock %}
+{% block title %}AQI Predictor | Live and historical air quality for India{% endblock %}
 
 {% block page_css %}
 <style>
@@ -85,6 +85,8 @@
     .cta-box p { color: #DCEFE8; margin-bottom: 22px; }
     .cta-box .btn { background: #fff; color: var(--accent-dark); border-color: #fff; }
     .cta-box .btn:hover { background: var(--mint); }
+    .cta-box .btn + .btn { margin-left: 8px; background: transparent; color: #fff; border-color: #fff; }
+    .cta-box .btn + .btn:hover { background: rgba(255,255,255,0.12); }
 
     .footer { text-align: center; font-size: 13px; color: var(--muted); line-height: 1.7; padding: 44px 0 56px 0; }
 
@@ -116,6 +118,7 @@
         .pair .mid { display: none; }
         .cta-box { padding: 34px 20px; }
         .cta-box h2 { font-size: 25px; }
+        .cta-box .btn + .btn { margin: 10px 0 0 0; }
     }
     @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; } }
 </style>
@@ -134,7 +137,8 @@
             <a href="#problem">Problem</a>
             <a href="#solution">Solution</a>
             <a href="#features">Features</a>
-            <a href="/dashboard" class="btn">Open dashboard</a>
+            <a href="/dashboard">Dashboard</a>
+            <a href="/live" class="btn">Live AQI</a>
         </nav>
     </div>
 </header>
@@ -146,22 +150,23 @@
         <div>
             <div class="eyebrow">Machine learning &middot; Air quality &middot; India</div>
             <h1>Turn complicated pollution data into <em>clear answers</em>.</h1>
-            <p class="lead">AQI Predictor uses machine learning on air-pollution data from 26 Indian cities to give simple AQI predictions, 7-day forecasts and seasonal patterns.</p>
+            <p class="lead">AQI Predictor uses machine learning to estimate the air quality of any city or town in India right now, and to forecast and explain it using pollution data from 26 cities.</p>
             <div class="actions">
-                <a href="/dashboard" class="btn big go">Get Started &rarr;</a>
-                <a href="#solution" class="btn big secondary">How it works</a>
+                <a href="/live" class="btn big go">Check live AQI &rarr;</a>
+                <a href="/dashboard" class="btn big secondary">Open dashboard</a>
             </div>
-            <p class="fine">Built on historical data (2015 to mid 2020). Not a live air-quality service.</p>
+            <p class="fine">Live AQI is an estimate from current pollution data. The dashboard sections use historical data (2015 to mid 2020).</p>
         </div>
         <div class="card preview" aria-hidden="true">
-            <div class="top"><span>Inside the dashboard</span><span class="chip">26 cities</span></div>
+            <div class="top"><span>Inside the app</span><span class="chip">Live + 26 cities</span></div>
             <div class="rows">
+                <div class="r"><span>Live AQI</span><span class="na">any place in India, last 24 hours</span></div>
                 <div class="r"><span>Predict AQI</span><span class="na">pollutants &rarr; AQI + category</span></div>
                 <div class="r"><span>7-Day Forecast</span><span class="na">next seven days</span></div>
                 <div class="r"><span>Seasonal AQI</span><span class="na">cleanest and worst months</span></div>
                 <div class="r"><span>Model Comparison</span><span class="na">R&sup2;, MAE, RMSE</span></div>
             </div>
-            <p class="cap">Choose a city once and use it across every section.</p>
+            <p class="cap">Type a place for a live estimate, or choose a city to explore its history.</p>
         </div>
     </section>
 
@@ -182,7 +187,7 @@
     <!-- PROBLEM -->
     <section class="l-sec reveal" id="problem">
         <h2>The problem</h2>
-        <p class="lede">Air pollution affects everyone's health, but the data behind it is hard to use. Monitoring stations record raw numbers for many pollutants, which most people can't interpret. They show what the air is like right now, not what is coming, and it is hard to know which months of the year are the worst. People and authorities need clear, forward-looking information to act on.</p>
+        <p class="lede">Air pollution affects everyone's health, but the data behind it is hard to use. Monitoring stations record raw numbers for many pollutants, which most people can't interpret. They show what the air is like right now, not what is coming, many towns have no station at all, and it is hard to know which months of the year are the worst. People and authorities need clear, forward-looking information to act on.</p>
     </section>
 
     <!-- SOLUTION -->
@@ -190,6 +195,11 @@
         <h2>How this project solves it</h2>
         <p class="lede">Each problem is matched with a part of the project.</p>
         <div class="pairs">
+            <div class="pair">
+                <div class="p"><span class="tag">Problem</span>Many towns and cities have no monitoring station, so people can't tell what their air is like today.</div>
+                <div class="mid">&rarr;</div>
+                <div class="a"><span class="tag">Solution</span>Live AQI: type any place in India and get an estimate from the last 24 hours of pollution data, run through our trained model.</div>
+            </div>
             <div class="pair">
                 <div class="p"><span class="tag">Problem</span>Raw pollutant values (PM2.5, NO2, CO...) are hard for normal people to understand.</div>
                 <div class="mid">&rarr;</div>
@@ -211,7 +221,7 @@
                 <div class="a"><span class="tag">Solution</span>Five algorithms are compared and the best one is chosen using cross-validation and tuning.</div>
             </div>
         </div>
-        <p class="summary-line">We turn complicated pollution data into simple, city-wise predictions and forecasts that people and authorities can act on.</p>
+        <p class="summary-line">We turn complicated pollution data into simple predictions, live estimates and forecasts that people and authorities can act on.</p>
     </section>
 
     <!-- WORKFLOW -->
@@ -219,9 +229,9 @@
         <h2>The machine-learning workflow</h2>
         <p class="lede">From raw records to something a person can read.</p>
         <div class="flow">
-            <div class="step"><b>Data</b><small>CPCB data via Kaggle, 26 cities, 2015 to mid 2020</small></div>
+            <div class="step"><b>Data</b><small>CPCB data via Kaggle (2015 to mid 2020) for training, and live pollutant data from OpenWeatherMap</small></div>
             <div class="step"><b>ML models</b><small>Five algorithms compared, then tuned</small></div>
-            <div class="step"><b>Prediction + Forecast</b><small>City-wise AQI and a 7-day outlook</small></div>
+            <div class="step"><b>Prediction + Forecast</b><small>Live AQI estimate, city-wise AQI and a 7-day outlook</small></div>
             <div class="step"><b>Insights</b><small>Category explanation and seasonal patterns</small></div>
         </div>
     </section>
@@ -229,9 +239,10 @@
     <!-- FEATURES -->
     <section class="l-sec reveal" id="features">
         <h2>What we built</h2>
-        <p class="lede">A dashboard with four sections plus a Similar Cities tool. Choose a city once and explore all of them.</p>
+        <p class="lede">A live AQI estimate for any place in India, plus a dashboard with four sections and a Similar Cities tool built on historical data.</p>
         <div class="grid cols-3">
-            <div class="card feat"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-4"/></svg></div><h3>Predict AQI</h3><p>Estimates the AQI from a city's pollutant levels, with a colour-coded category and a short explanation.</p></div>
+            <div class="card feat"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.5 4.5a10.6 10.6 0 0 0 0 15M19.5 4.5a10.6 10.6 0 0 1 0 15"/></svg></div><h3>Live AQI</h3><p>Type any city or town in India and get an estimated AQI from the last 24 hours of pollution data. It is an estimate and can differ from official station readings.</p></div>
+            <div class="card feat"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-4"/></svg></div><h3>Predict AQI</h3><p>Estimates the AQI from a city's latest recorded pollutant levels, with a colour-coded category and a short explanation.</p></div>
             <div class="card feat"><div class="ico"><svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 3 8-9"/><path d="M15 5h5v5"/></svg></div><h3>7-Day Forecast</h3><p>Forecasts the next seven days from recent AQI using lag features and a time-based test.</p></div>
             <div class="card feat"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></svg></div><h3>Seasonal AQI</h3><p>Shows the cleanest and worst months for a city, using 2015 to 2019 averages, with a short note for each month.</p></div>
             <div class="card feat"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></div><h3>Model Comparison</h3><p>Linear Regression, Decision Tree, KNN, Random Forest and XGBoost, compared on R&sup2;, MAE and RMSE.</p></div>
@@ -247,7 +258,7 @@
             <div class="stat"><div class="n">26</div><div class="l">Cities</div></div>
             <div class="stat"><div class="n num">2015-20</div><div class="l">Years of data</div></div>
             <div class="stat"><div class="n num">24,850</div><div class="l">Daily records</div></div>
-            <div class="stat"><div class="n num">0.912</div><div class="l">R&sup2; (tuned RF)</div><div class="s">test set</div></div>
+            <div class="stat"><div class="n num">0.90</div><div class="l">R&sup2; (live model)</div><div class="s">test set</div></div>
             <div class="stat"><div class="n">5</div><div class="l">Algorithms</div><div class="s">{{ model_rows }} results incl. tuned</div></div>
         </div>
     </section>
@@ -256,7 +267,7 @@
     <section class="l-sec reveal">
         <h2>Who can use it</h2>
         <div class="grid cols-3" style="margin-top:20px;">
-            <div class="card feat"><h3>The public</h3><p>See how clean the air is in a city, understand what each category means, and plan outdoor time with a forecast.</p></div>
+            <div class="card feat"><h3>The public</h3><p>Get a quick estimate of the air in any town, understand what each category means, and plan outdoor time with a forecast.</p></div>
             <div class="card feat"><h3>Government</h3><p>Compare cities, spot trends and see which months of the year need the most attention.</p></div>
             <div class="card feat"><h3>Pollution control boards</h3><p>See which pollutants drive AQI the most and use the forecast as an early indicator of bad-air days.</p></div>
         </div>
@@ -265,12 +276,14 @@
     <!-- GET STARTED -->
     <section class="cta-box reveal">
         <h2>Ready to explore?</h2>
-        <p>Pick a city and see its air quality, forecast and seasonal pattern.</p>
-        <a href="/dashboard" class="btn big go">Get Started &rarr;</a>
+        <p>Check the air in your town right now, or explore a city's forecast and seasonal pattern.</p>
+        <a href="/live" class="btn big go">Check live AQI &rarr;</a>
+        <a href="/dashboard" class="btn big">Open dashboard</a>
     </section>
 
     <div class="footer">
-        Built on historical data (2015 to mid 2020) from Indian cities. These are not live readings.<br>
+        Live AQI is an estimate from OpenWeatherMap pollution data and can differ from official CPCB readings.<br>
+        The dashboard sections use historical data (2015 to mid 2020) from Indian cities.<br>
         Department of Computer Science, The National College
     </div>
 </main>

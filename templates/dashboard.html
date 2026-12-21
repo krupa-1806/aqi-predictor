@@ -1,0 +1,445 @@
+{% extends "base.html" %}
+{% set active = 'dashboard' %}
+{% block title %}Dashboard | AQI Predictor{% endblock %}
+
+{% block page_css %}
+<style>
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .top-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 40px; }
+    .top-row h1 { font-size: 30px; line-height: 1.2; margin: 0; letter-spacing: -0.3px; }
+    .top-row .sub { color: var(--muted); margin: 6px 0 0 0; }
+    .city-pick { min-width: 250px; }
+    .city-pick label { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 0.9px; color: var(--muted); font-weight: 700; margin-bottom: 6px; }
+
+    .view-title { font-size: 22px; margin: 0 0 6px 0; letter-spacing: -0.2px; }
+    .view-sub { color: var(--muted); margin: 0 0 28px 0; max-width: 680px; }
+
+    .headline { font-size: 17px; line-height: 1.65; }
+    .headline b { font-weight: 700; }
+
+    .result-card { text-align: center; padding: 36px 28px; }
+    .result-card .city { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); font-weight: 700; }
+    .result-card .cap { font-size: 14px; color: var(--muted); margin: 6px 0 18px 0; }
+    .tips { margin: 12px 0 0 0; padding-left: 18px; line-height: 1.8; }
+
+    /* collapsible details */
+    details.more { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); margin-top: 20px; }
+    details.more > summary { cursor: pointer; list-style: none; padding: 18px 24px; font-weight: 600; font-size: 14.5px; display: flex; justify-content: space-between; align-items: center; }
+    details.more > summary::-webkit-details-marker { display: none; }
+    details.more > summary::after { content: "+"; font-size: 22px; color: var(--accent); font-weight: 400; line-height: 1; }
+    details.more[open] > summary::after { content: "\2212"; }
+    details.more .inner { padding: 0 24px 24px 24px; }
+
+    .predict-start { text-align: center; padding: 56px 28px; }
+    .predict-start .city { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); font-weight: 700; }
+    .predict-start .btn { height: 50px; line-height: 48px; padding: 0 36px; font-size: 16px; }
+
+    /* forecast chart */
+    .fc-scroll { overflow-x: auto; padding-bottom: 4px; }
+    .fc-inner { min-width: 640px; }
+    .fc-plot { position: relative; height: 250px; padding-left: 40px; }
+    .fc-axis span { position: absolute; left: 0; font-size: 12px; color: var(--muted); transform: translateY(50%); font-variant-numeric: tabular-nums; }
+    .fc-cols { position: absolute; left: 40px; right: 0; top: 0; bottom: 0; display: flex; align-items: flex-end; gap: 10px; }
+    .fc-line { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
+    .fc-col { position: relative; z-index: 1; flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
+    .fc-col .v { font-size: 12.5px; font-weight: 700; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+    .fc-col .bar { width: 100%; border-radius: 6px 6px 0 0; min-height: 3px; }
+    .fc-divider { position: relative; z-index: 1; width: 0; align-self: stretch; border-left: 2px dashed var(--bar-neutral); margin: 0 2px; }
+    .fc-dates { display: flex; gap: 10px; padding-left: 40px; margin-top: 10px; }
+    .fc-dates span { flex: 1; text-align: center; font-size: 12px; color: var(--muted); min-width: 0; }
+    .fc-dates .gap { flex: 0 0 6px; }
+    .legend { display: flex; gap: 20px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-top: 20px; }
+    .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+    .day-cards { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; }
+    .day-card { background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--c, #ccc); border-radius: 12px; padding: 16px 8px; text-align: center; }
+    .day-card .d { font-size: 12.5px; color: var(--muted); }
+    .day-card .v { font-size: 26px; font-weight: 700; margin: 4px 0 8px 0; font-variant-numeric: tabular-nums; }
+    .day-card .badge { font-size: 12px; padding: 3px 9px; }
+
+    /* seasonal */
+    .sm-facts { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 28px; }
+    .fact { background: var(--bg); border-radius: 12px; padding: 12px 18px; font-size: 14px; }
+    .fact b { font-size: 16px; }
+    .fact small { display: block; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.7px; font-weight: 700; margin-bottom: 2px; }
+    .sm-plot { height: 270px; display: flex; align-items: flex-end; gap: 10px; border-bottom: 1px solid var(--line); }
+    .sm-col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; background: none; border: none; padding: 0; cursor: pointer; font-family: inherit; color: var(--text); }
+    .sm-col .v { font-size: 12.5px; font-weight: 700; margin-bottom: 5px; font-variant-numeric: tabular-nums; }
+    .sm-col .bar { width: 100%; border-radius: 6px 6px 0 0; min-height: 3px; opacity: 0.55; transition: opacity 0.15s; }
+    .sm-col:hover .bar, .sm-col.on .bar { opacity: 1; }
+    .sm-names { display: flex; gap: 10px; margin-top: 10px; }
+    .sm-names span { flex: 1; text-align: center; font-size: 12.5px; color: var(--muted); min-width: 0; }
+    .sm-names span.on { color: var(--text); font-weight: 700; }
+    .sm-scroll { overflow-x: auto; padding-bottom: 4px; }
+    .sm-inner { min-width: 560px; }
+    .sm-detail { background: var(--bg); border-radius: 14px; padding: 22px 24px; margin-top: 28px; }
+    .sm-detail h3 { font-size: 17px; margin: 0 0 8px 0; }
+    .sm-detail p { margin: 0 0 6px 0; }
+    .sm-detail .range { color: var(--muted); font-size: 14px; }
+
+    @media (max-width: 1100px) {
+        .day-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    @media (max-width: 760px) {
+        .top-row { margin-bottom: 28px; }
+        .day-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .city-pick { width: 100%; }
+        details.more > summary { padding: 16px 18px; }
+        details.more .inner { padding: 0 18px 20px 18px; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="top-row">
+    <div>
+        <h1>Air quality dashboard</h1>
+        <p class="sub">Historical data, 2015 to mid 2020</p>
+    </div>
+    <div class="city-pick">
+        <label for="city">City</label>
+        <select id="city" aria-label="Select city">
+            {% for c in cities %}
+            <option value="{{ c }}" {% if c == selected_city %}selected{% endif %}>{{ c }}</option>
+            {% endfor %}
+        </select>
+    </div>
+</div>
+
+<!-- ===================== VIEW 1: PREDICT ===================== -->
+<section class="view" id="view-predict" aria-label="Predict AQI">
+    <h2 class="view-title">Predict AQI</h2>
+    <p class="view-sub">The air quality in {{ selected_city }}, estimated from its latest pollutant readings.</p>
+
+    <div class="card predict-start" id="predStart">
+        <div class="city">{{ selected_city }}</div>
+        <p class="headline" style="margin: 8px 0 24px 0;">Ready to check the air in {{ selected_city }}?</p>
+        <button type="button" class="btn" id="runPredict">Predict AQI</button>
+        <p class="note" style="margin: 18px 0 0 0;">Uses the city's latest recorded pollutant values.</p>
+    </div>
+
+    <div id="predResult" hidden>
+        <div class="grid cols-2">
+            <div class="card result-card">
+                <div class="city">{{ selected_city }}</div>
+                <div class="big-number num">{{ pred.aqi }}</div>
+                <div class="cap">Predicted AQI</div>
+                <span class="badge lg" data-cat="{{ pred.category }}" style="--c: {{ pred.color }};">{{ pred.category }}</span>
+                <div class="scale-wrap">
+                    <div class="marker" style="left: {{ pred.marker }}%;"></div>
+                    <div class="scale-bar">
+                        <div style="background:#43a047;"></div><div style="background:#8bc34a;"></div><div style="background:#ffc107;"></div>
+                        <div style="background:#ff9800;"></div><div style="background:#d9382b;"></div><div style="background:#9c27b0;"></div>
+                    </div>
+                </div>
+                <div class="scale-labels"><span>Good</span><span>Satisfactory</span><span>Moderate</span><span>Poor</span><span>Very poor</span><span>Severe</span></div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">What this means for you</div>
+                <p class="headline" style="margin-bottom: 8px;">{{ pred.advice.summary }}</p>
+                <p style="color: var(--muted); margin-bottom: 4px;">{{ pred.advice.risk }}</p>
+                <ul class="tips">{% for t in pred.advice.tips %}<li>{{ t }}</li>{% endfor %}</ul>
+                <p class="note">Biggest pollutant here: <b>{{ pred.main }}</b></p>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Latest pollutant readings for {{ selected_city }}</div>
+            <p class="card-desc">These are the values the model used. A longer bar means a higher reading compared with the other pollutants.</p>
+            <div class="bars">
+                {% for p in pred.pollutants %}
+                <div class="row">
+                    <div class="name">{{ p.name }}</div>
+                    <div class="track"><div class="fill" style="width: {{ p.pct }}%;"></div></div>
+                    <div class="val num">{{ p.value }} <small>{{ p.unit }}</small></div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===================== VIEW 2: FORECAST ===================== -->
+<section class="view" id="view-forecast" aria-label="7-day forecast">
+    <h2 class="view-title">7-Day Forecast</h2>
+    <p class="view-sub">What the model expects for {{ selected_city }} over the 7 days after its last recorded day.</p>
+
+    <div class="callout warn" style="margin-bottom: 24px;">
+        <b>Not live.</b> This uses past data that ends on {{ data_end }}{% if fc %} (for {{ selected_city }}: {{ fc.based_on }}){% endif %}, so every date shown is from 2020.
+    </div>
+
+    {% if fc %}
+    <div class="card" style="margin-bottom: 24px;">
+        <p class="headline" style="margin-bottom: 24px;">
+            After <b>{{ fc.based_on }}</b>, the model expected AQI to go from <b>{{ fc.days[0].aqi }}</b> on {{ fc.days[0].label }}
+            to <b>{{ fc.days[-1].aqi }}</b> on {{ fc.days[-1].label }}.
+        </p>
+        <div class="fc-scroll">
+            <div class="fc-inner">
+                <div class="fc-plot" role="img" aria-label="Bar chart of recent AQI and the next seven forecast days">
+                    <div class="fc-axis">
+                        <span style="bottom: 100%;">{{ fc.top }}</span>
+                        <span style="bottom: 50%;">{{ (fc.top / 2)|round|int }}</span>
+                        <span style="bottom: 0;">0</span>
+                    </div>
+                    <div class="fc-cols">
+                        <i class="fc-line" style="bottom: 0;"></i><i class="fc-line" style="bottom: 50%;"></i><i class="fc-line" style="bottom: 100%;"></i>
+                        {% for c in fc.chart %}
+                        {% if loop.index0 == fc.n_past %}<div class="fc-divider"></div>{% endif %}
+                        <div class="fc-col">
+                            <div class="v">{{ c.aqi }}</div>
+                            <div class="bar" style="height: {{ (c.h * 0.86)|round(1) }}%; background: {{ '#C9D5CE' if c.kind == 'past' else c.color }};"></div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="fc-dates">
+                    {% for c in fc.chart %}{% if loop.index0 == fc.n_past %}<span class="gap"></span>{% endif %}<span>{{ c.label }}</span>{% endfor %}
+                </div>
+            </div>
+        </div>
+        <div class="legend">
+            <span><i style="background:#C9D5CE;"></i>Recorded</span>
+            <span><i style="background:linear-gradient(90deg,#43a047,#ffc107,#d9382b);"></i>Forecast (colour = air quality category)</span>
+        </div>
+    </div>
+
+    <div class="day-cards">
+        {% for d in fc.days %}
+        <div class="day-card" style="--c: {{ d.color }};">
+            <div class="d">{{ d.label }}</div>
+            <div class="v">{{ d.aqi }}</div>
+            <span class="badge" data-cat="{{ d.category }}" style="--c: {{ d.color }};">{{ d.category }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty">No recent readings are available for {{ selected_city }}, so a forecast can't be made.</div>
+    {% endif %}
+
+    <details class="more">
+        <summary>How accurate is the forecast?</summary>
+        <div class="inner">
+            <p class="headline">On past data the model was off by about <b>{{ horizon[0].rf_mae }}</b> AQI points for the next day, and about <b>{{ horizon[-1].rf_mae }}</b> points by day {{ horizon[-1].day }}. It did better than simply guessing "same as yesterday" on every day. The further ahead, the less reliable it gets.</p>
+            <div class="table-wrap">
+            <table>
+                <thead><tr><th>Day ahead</th><th class="r">Guess "same as yesterday" (avg miss)</th><th class="r">Our model (avg miss)</th></tr></thead>
+                <tbody>
+                {% for r in horizon %}
+                <tr><td>Day {{ r.day }}</td><td class="r">{{ r.naive_mae }}</td><td class="r good">{{ r.rf_mae }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+            <p class="note">Tested on 2019 to 24 March 2020, dates the model had not seen. Each of the 7 days has its own Random Forest model, using recent AQI, PM2.5, PM10, NO2, CO, the city and the date.</p>
+        </div>
+    </details>
+</section>
+
+<!-- ===================== VIEW 3: SEASONAL AQI ===================== -->
+<section class="view" id="view-seasonal" aria-label="Seasonal AQI">
+    <h2 class="view-title">Seasonal AQI</h2>
+    <p class="view-sub">Which months are usually the cleanest and the worst in {{ selected_city }}? Useful for planning ahead, for example outdoor activities, travel or health precautions.</p>
+
+    {% if se %}
+    <div class="card">
+        <p class="headline" style="margin-bottom: 22px;"><b>{{ se.headline }}</b></p>
+
+        <div class="sm-facts">
+            <div class="fact"><small>Cleanest month</small><b>{{ se.best.full }}</b> &middot; about {{ se.best.avg }}</div>
+            <div class="fact"><small>Worst month</small><b>{{ se.worst.full }}</b> &middot; about {{ se.worst.avg }}</div>
+            {% if se.careful %}
+            <div class="fact"><small>Take extra care in</small><b>{{ se.careful|join(', ') }}</b></div>
+            {% endif %}
+        </div>
+
+        <div class="sm-scroll">
+            <div class="sm-inner">
+                <div class="sm-plot" role="group" aria-label="Typical AQI for each month in {{ selected_city }}. Select a month for details.">
+                    {% for m in se.months %}
+                    <button type="button" class="sm-col {% if m.n == se.worst.n %}on{% endif %}" data-m="{{ m.n }}" aria-pressed="{{ 'true' if m.n == se.worst.n else 'false' }}" aria-label="{{ m.full }}: about {{ m.avg }}, {{ m.category }}">
+                        <span class="v">{{ m.avg }}</span>
+                        <span class="bar" style="height: {{ (m.h * 0.88)|round(1) }}%; background: {{ m.color }};"></span>
+                    </button>
+                    {% endfor %}
+                </div>
+                <div class="sm-names">
+                    {% for m in se.months %}<span data-m="{{ m.n }}" class="{% if m.n == se.worst.n %}on{% endif %}">{{ m.short }}</span>{% endfor %}
+                </div>
+            </div>
+        </div>
+        <p class="note" style="margin-top: 14px;">Typical (average) AQI for each month, 2015 to 2019. Bar colour shows the air quality category. Select a month to see what it means.</p>
+
+        {% for m in se.months %}
+        <div class="sm-detail" id="sm-{{ m.n }}" {% if m.n != se.worst.n %}hidden{% endif %}>
+            <h3>{{ m.full }}: usually about {{ m.avg }}
+                <span class="badge" data-cat="{{ m.category }}" style="--c: {{ m.color }}; margin-left: 6px;">{{ m.category }}</span></h3>
+            <p class="range">On most days in {{ m.full }} it was between {{ m.low }} and {{ m.high }}.</p>
+            <p>{{ m.advice.summary }} {{ m.advice.risk }}</p>
+            <ul class="tips" style="margin-top: 6px;">{% for t in m.advice.tips %}<li>{{ t }}</li>{% endfor %}</ul>
+        </div>
+        {% endfor %}
+
+        {% if se.note %}<p class="note">{{ se.note }}</p>{% endif %}
+    </div>
+    {% else %}
+    <div class="empty">{{ selected_city }} doesn't have enough past readings in every month for a reliable seasonal picture, so it is left out. Pick another city, or see the full list below.</div>
+    {% endif %}
+
+    <details class="more">
+        <summary>How reliable is this?</summary>
+        <div class="inner">
+            <p class="headline">Each bar is the average AQI for that month across the years 2015 to 2019. We left 2020 out because the lockdown made that spring unusual. A month is only used if it has at least 20 days of readings from at least 2 different years.</p>
+            {% if se_model.pct is not none %}
+            <p>To see how much the time of year matters, we trained a Random Forest that knows only the <b>city and the date</b>, using 2015 to 2018, and tested it on 2019, a year it had not seen. It explained about <b>{{ se_model.pct }}%</b> of the day-to-day changes in AQI (R&sup2; {{ se_model.rf_r2 }}). The plain "average for that month" guess scored {{ se_model.avg_r2 }}, almost the same, so a simple monthly average is just as good.</p>
+            <p>The rest comes from things the season does not capture: weather, festivals, traffic and local events. So use this page as a guide for what is <b>usual</b>, not as a prediction for one particular day.</p>
+            {% endif %}
+            <p class="note">Only cities with enough data in all 12 months are shown ({{ se_summary.total }} of {{ cities|length }}; {{ se_summary.skipped }} left out).</p>
+        </div>
+    </details>
+
+    <details class="more">
+        <summary>All cities: cleanest and worst month</summary>
+        <div class="inner">
+            {% if se_summary.total %}
+            <p class="card-desc">In {{ se_summary.common_worst_n }} of {{ se_summary.total }} cities the worst month is {{ se_summary.common_worst }}.</p>
+            {% endif %}
+            <div class="table-wrap">
+            <table>
+                <thead><tr><th>City</th><th>Cleanest month</th><th>Worst month</th></tr></thead>
+                <tbody>
+                {% for r in se_all %}
+                <tr class="{% if r.city == selected_city %}best{% endif %}">
+                    <td>{{ r.city }}</td>
+                    <td>{{ r.best_month }} <span class="na">({{ r.best_aqi }})</span></td>
+                    <td>{{ r.worst_month }} <span class="na">({{ r.worst_aqi }})</span></td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </div>
+    </details>
+</section>
+
+<!-- ===================== VIEW 4: MODELS ===================== -->
+<section class="view" id="view-models" aria-label="Model comparison">
+    <h2 class="view-title">Model Comparison</h2>
+    <p class="view-sub">We tried 5 machine-learning methods and picked the most accurate one.</p>
+
+    <div class="card">
+        <p class="headline" style="margin-bottom: 22px;">The best is <b>{{ mods.rows[0].model }}</b>. It explains about <b>{{ (mods.rows[0].r2 * 100)|round|int }}%</b> of the changes in AQI, and its predictions are off by about <b>{{ mods.rows[0].mae }}</b> AQI points on average.</p>
+        <div class="table-wrap">
+        <table>
+            <thead><tr><th>Model</th><th class="r">Accuracy (R&sup2;)</th><th class="r">Average miss (MAE)</th></tr></thead>
+            <tbody>
+            {% for r in mods.rows %}
+            <tr class="{% if r.best %}best{% endif %}">
+                <td>{{ r.model }}{% if r.best %} <span class="chip" style="margin-left: 6px;">Used here</span>{% endif %}</td>
+                <td class="r">{{ r.r2 }}</td><td class="r">{{ r.mae }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        <p class="note">Higher accuracy is better (1 is perfect). Lower average miss is better. The list has {{ mods.rows|length }} rows: 5 methods plus tuned versions of Random Forest and XGBoost.</p>
+    </div>
+
+    <details class="more" open>
+        <summary>Which pollutants matter most?</summary>
+        <div class="inner">
+            <p class="card-desc">{{ mods.top2_names[0] }} and {{ mods.top2_names[1] }} together make up about {{ mods.top2_pct }}% of what the model relies on.</p>
+            <div class="bars">
+                {% for f in mods.features %}
+                <div class="row" style="grid-template-columns: 90px minmax(0, 1fr) 64px;">
+                    <div class="name">{{ f.name }}</div>
+                    <div class="track"><div class="fill" style="width: {{ f.pct }}%;"></div></div>
+                    <div class="val num">{{ f.value }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </details>
+
+    <details class="more">
+        <summary>More technical details</summary>
+        <div class="inner">
+            <div class="table-wrap">
+            <table>
+                <thead><tr><th>Model</th><th class="r">RMSE</th><th class="r">Cross-validated R&sup2;</th></tr></thead>
+                <tbody>
+                {% for r in mods.rows %}
+                <tr><td>{{ r.model }}</td><td class="r">{{ r.rmse }}</td><td class="r">{{ r.cv }} <span class="na">(&plusmn;{{ r.cv_std }})</span></td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+            <p class="note"><b>Tuning:</b> Random Forest and XGBoost were tuned with randomized search (15 settings, 3-fold cross-validation). Random Forest best settings: 300 trees, max depth 20, min samples split 2, min samples leaf 1, max features sqrt. XGBoost: 400 trees, max depth 9, learning rate 0.03, subsample 0.7, column sample 0.7. Tuned Random Forest and tuned XGBoost tie on R&sup2; (0.912); Random Forest has the lower MAE, so it is used here. Scores come from a held-out 20% test set.</p>
+        </div>
+    </details>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    var views = ['predict', 'forecast', 'seasonal', 'models'];
+    var links = document.querySelectorAll('.nav-link[data-view]');
+
+    function show(id, push) {
+        if (views.indexOf(id) === -1) { id = 'predict'; }
+        views.forEach(function (v) { document.getElementById('view-' + v).classList.toggle('active', v === id); });
+        links.forEach(function (a) {
+            var on = a.getAttribute('data-view') === id;
+            a.classList.toggle('active', on);
+            if (on) { a.setAttribute('aria-current', 'page'); } else { a.removeAttribute('aria-current'); }
+        });
+        if (push) { try { history.replaceState(null, '', location.pathname + location.search + '#' + id); } catch (e) { location.hash = id; } }
+        document.body.classList.remove('nav-open');
+    }
+
+    links.forEach(function (a) {
+        a.addEventListener('click', function (ev) {
+            ev.preventDefault();               // stay on this city instead of reloading
+            show(a.getAttribute('data-view'), true);
+            window.scrollTo(0, 0);
+        });
+    });
+
+    document.getElementById('city').addEventListener('change', function (e) {
+        window.aqiLoading();
+        window.location.href = '/dashboard?city=' + encodeURIComponent(e.target.value) + (location.hash || '');
+    });
+
+    // Predict view: show the result after the button is pressed
+    var runBtn = document.getElementById('runPredict');
+    if (runBtn) {
+        runBtn.addEventListener('click', function () {
+            document.getElementById('predStart').style.display = 'none';
+            document.getElementById('predResult').hidden = false;
+        });
+    }
+
+    // Seasonal view: pick a month to see its details
+    var monthBtns = document.querySelectorAll('.sm-col');
+    monthBtns.forEach(function (b) {
+        b.addEventListener('click', function () {
+            var m = b.getAttribute('data-m');
+            monthBtns.forEach(function (x) {
+                var on = x.getAttribute('data-m') === m;
+                x.classList.toggle('on', on);
+                x.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+            document.querySelectorAll('.sm-names span').forEach(function (s) { s.classList.toggle('on', s.getAttribute('data-m') === m); });
+            document.querySelectorAll('.sm-detail').forEach(function (d) { d.hidden = (d.id !== 'sm-' + m); });
+        });
+    });
+
+    window.addEventListener('hashchange', function () { show(location.hash.replace('#', ''), false); });
+    show(location.hash.replace('#', ''), false);
+})();
+</script>
+{% endblock %}

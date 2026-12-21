@@ -1,0 +1,9 @@
+aqi_model.pkl
+aqi_forecast_model.pkl
+aqi_forecast_meta.pkl
+aqi_live_model.pkl
+app.backup.py
+app.before_live.py
+__pycache__/
+*.pyc
+.env

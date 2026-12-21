@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% set active = 'similar' %}
+{% block title %}Similar Cities | AQI Predictor{% endblock %}
+
+{% block page_css %}
+<style>
+    .own { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .own .name { font-size: 20px; font-weight: 700; }
+    .own .aqi { font-size: 34px; font-weight: 700; letter-spacing: -0.5px; }
+    .match-row { display: grid; grid-template-columns: 30px minmax(0, 1.2fr) minmax(0, 1fr) 90px; gap: 14px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
+    .match-row:first-child { border-top: none; }
+    .rank { width: 28px; height: 28px; border-radius: 50%; background: var(--mint); color: var(--accent-dark); font-weight: 700; display: grid; place-items: center; font-size: 13.5px; }
+    .match-row .nm { font-weight: 700; }
+    .match-row .nm small { display: block; font-weight: 500; color: var(--muted); font-size: 13px; }
+    .match-row .mt { font-size: 12.5px; color: var(--muted); margin-bottom: 4px; }
+    .match-row .pct { font-weight: 700; text-align: right; }
+    .cmp th:first-child, .cmp td:first-child { position: sticky; left: 0; background: #fff; }
+    .cmp th:first-child { background: #FAFCFB; }
+    .cmp td.self, .cmp th.self { background: var(--mint); }
+    .cmp td small { color: var(--muted); }
+    @media (max-width: 760px) {
+        .match-row { grid-template-columns: 28px minmax(0, 1fr) 70px; }
+        .match-row .bar { grid-column: 2 / 4; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <div class="eyebrow">More tools</div>
+    <h1>Similar Cities</h1>
+    <p>Find cities whose latest pollutant pattern is closest to the one you choose, then compare them pollutant by pollutant.</p>
+</div>
+
+<div class="card" style="margin-bottom:18px;">
+    <form method="post" action="/similar" class="field-row">
+        <div class="grow">
+            <label for="city">City</label>
+            <select name="city" id="city" required>
+                <option value="" disabled {% if not selected_city %}selected{% endif %}>Choose a city</option>
+                {% for c in cities %}<option value="{{ c }}" {% if c == selected_city %}selected{% endif %}>{{ c }}</option>{% endfor %}
+            </select>
+        </div>
+        <button class="btn" type="submit">Find similar cities</button>
+    </form>
+</div>
+
+{% if selected_city %}
+<div class="card" style="margin-bottom:18px;">
+    <div class="own">
+        <div>
+            <div class="eyebrow" style="margin-bottom:2px;">Your city</div>
+            <div class="name">{{ selected_city }}</div>
+        </div>
+        <div style="text-align:right;">
+            <div class="aqi num">{{ own_prediction }}</div>
+            <span class="badge" data-cat="{{ own_category }}" style="--c: {{ own_color }};">{{ own_category }}</span>
+        </div>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom:18px;">
+    <div class="card-title">Closest matches</div>
+    <p class="card-desc">Ranked by how close each city's latest pollutant values are to {{ selected_city }} (values standardised first). Match % is a simple closeness score, not a probability.</p>
+    {% for r in results %}
+    <div class="match-row">
+        <div class="rank">{{ loop.index }}</div>
+        <div class="nm">{{ r.city }}<small>Predicted AQI <span class="num">{{ r.aqi }}</span></small></div>
+        <div class="bar">
+            <div class="mt">Match</div>
+            <div class="track"><div class="fill" style="width: {{ r.match }}%;"></div></div>
+        </div>
+        <div class="pct num">{{ r.match }}%
+            <div><span class="badge" data-cat="{{ r.category }}" style="--c: {{ r.color }}; font-size:12px; padding:2px 9px;">{{ r.category }}</span></div>
+        </div>
+    </div>
+    {% else %}
+    <div class="empty">No similar cities were found.</div>
+    {% endfor %}
+</div>
+
+<div class="card">
+    <div class="card-title">Pollutant comparison</div>
+    <p class="card-desc">Latest recorded value of each pollutant. Units follow the CPCB convention (the dataset does not state them). {{ selected_city }} is highlighted.</p>
+    <div class="table-wrap">
+        <table class="cmp">
+            <thead>
+                <tr>
+                    <th>Pollutant</th>
+                    {% for c in comparison_cities %}<th class="r {% if loop.first %}self{% endif %}">{{ c }}</th>{% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in comparison_table %}
+                <tr>
+                    <td>{{ row.pollutant }}{% if units and units.get(row.pollutant) %} <small>({{ units.get(row.pollutant) }})</small>{% endif %}</td>
+                    {% for v in row.vals %}<td class="r num {% if loop.first %}self{% endif %}">{{ v }}</td>{% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="empty">No city selected yet. Choose one above to see its closest matches.</div>
+{% endif %}
+{% endblock %}

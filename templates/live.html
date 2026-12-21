@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live AQI | AQI Predictor</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: #F4F7F5; color: #20312B;
+    font-family: 'Segoe UI', system-ui, Arial, sans-serif;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 32px 16px; }
+  a.back { color: #176B60; text-decoration: none; font-weight: 600; }
+  h1 { margin: 16px 0 6px; font-size: 28px; }
+  .sub { margin: 0 0 24px; color: #66756D; line-height: 1.6; }
+  form { display: flex; gap: 8px; margin-bottom: 20px; }
+  input {
+    flex: 1; padding: 12px 14px; font-size: 16px;
+    border: 1px solid #E0E8E2; border-radius: 10px; background: #fff;
+  }
+  button {
+    padding: 12px 20px; font-size: 16px; font-weight: 600; color: #fff;
+    background: #176B60; border: 0; border-radius: 10px; cursor: pointer;
+  }
+  button:disabled { opacity: .6; cursor: default; }
+  .card {
+    background: #fff; border: 1px solid #E0E8E2; border-radius: 14px;
+    padding: 24px; box-shadow: 0 6px 20px rgba(32,49,43,.06);
+  }
+  .place { color: #66756D; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; font-size: 13px; }
+  .aqi { font-size: 64px; font-weight: 700; line-height: 1.1; margin: 6px 0; }
+  .cat { display: inline-block; color: #fff; padding: 4px 12px; border-radius: 999px; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 20px; }
+  .p { background: #F4F7F5; border-radius: 10px; padding: 10px 12px; }
+  .p b { display: block; font-size: 13px; color: #66756D; }
+  .note { margin-top: 18px; font-size: 13px; color: #66756D; line-height: 1.6; }
+  .err { color: #b3261e; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/dashboard">&larr; Dashboard</a>
+  <h1>Live AQI estimate</h1>
+  <p class="sub">Type any city or town in India to get an estimate of its air quality based on the last 24 hours.</p>
+
+  <form id="f">
+    <input id="place" type="text" placeholder="e.g. Mysuru, Hubballi, Pune" required>
+    <button id="go" type="submit">Check</button>
+  </form>
+
+  <div class="card" id="out" hidden></div>
+</div>
+
+<script>
+const form = document.getElementById("f");
+const input = document.getElementById("place");
+const btn = document.getElementById("go");
+const out = document.getElementById("out");
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+form.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const place = input.value.trim();
+  if (!place) return;
+
+  btn.disabled = true;
+  out.hidden = false;
+  out.replaceChildren(el("p", "", "Fetching live data..."));
+
+  try {
+    const res = await fetch("/api/live?place=" + encodeURIComponent(place));
+    const d = await res.json();
+    out.replaceChildren();
+
+    if (d.error) {
+      out.append(el("p", "err", d.error));
+      return;
+    }
+
+    const title = d.state ? d.place + ", " + d.state : d.place;
+    out.append(el("div", "place", title));
+    out.append(el("div", "aqi", String(Math.round(d.aqi))));
+
+    const cat = el("span", "cat", d.category + " (" + d.range + ")");
+    cat.style.background = d.color;
+    out.append(cat);
+
+    const grid = el("div", "grid");
+    for (const [name, val] of Object.entries(d.pollutants)) {
+      const box = el("div", "p");
+      box.append(el("b", "", name));
+      box.append(document.createTextNode(String(val)));
+      grid.append(box);
+    }
+    out.append(grid);
+
+    out.append(el("p", "note",
+      "Live estimate from the average of the last " + d.hours_used +
+      " hours of OpenWeatherMap air pollution data, run through our trained model. " +
+      "It is an estimate, not an official CPCB reading."));
+  } catch (e) {
+    out.replaceChildren(el("p", "err", "Could not reach the server. Try again."));
+  } finally {
+    btn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

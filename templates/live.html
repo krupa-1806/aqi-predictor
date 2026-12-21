@@ -1,117 +1,168 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Live AQI | AQI Predictor</title>
+{% extends "base.html" %}
+{% block title %}Live AQI | AQI Predictor{% endblock %}
+
+{% block page_css %}
 <style>
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; min-height: 100vh; background: #F4F7F5; color: #20312B;
-    font-family: 'Segoe UI', system-ui, Arial, sans-serif;
-  }
-  .wrap { max-width: 640px; margin: 0 auto; padding: 32px 16px; }
-  a.back { color: #176B60; text-decoration: none; font-weight: 600; }
-  h1 { margin: 16px 0 6px; font-size: 28px; }
-  .sub { margin: 0 0 24px; color: #66756D; line-height: 1.6; }
-  form { display: flex; gap: 8px; margin-bottom: 20px; }
-  input {
-    flex: 1; padding: 12px 14px; font-size: 16px;
-    border: 1px solid #E0E8E2; border-radius: 10px; background: #fff;
-  }
-  button {
-    padding: 12px 20px; font-size: 16px; font-weight: 600; color: #fff;
-    background: #176B60; border: 0; border-radius: 10px; cursor: pointer;
-  }
-  button:disabled { opacity: .6; cursor: default; }
-  .card {
-    background: #fff; border: 1px solid #E0E8E2; border-radius: 14px;
-    padding: 24px; box-shadow: 0 6px 20px rgba(32,49,43,.06);
-  }
-  .place { color: #66756D; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; font-size: 13px; }
-  .aqi { font-size: 64px; font-weight: 700; line-height: 1.1; margin: 6px 0; }
-  .cat { display: inline-block; color: #fff; padding: 4px 12px; border-radius: 999px; font-weight: 600; }
-  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 20px; }
-  .p { background: #F4F7F5; border-radius: 10px; padding: 10px 12px; }
-  .p b { display: block; font-size: 13px; color: #66756D; }
-  .note { margin-top: 18px; font-size: 13px; color: #66756D; line-height: 1.6; }
-  .err { color: #b3261e; }
-  [hidden] { display: none; }
+    input[type="text"] {
+        height: 46px; border: 1px solid #CBD7D0; border-radius: 10px; padding: 0 14px;
+        font-size: 15px; color: var(--text); background: #fff; font-family: inherit; width: 100%;
+    }
+    input[type="text"]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(23,107,96,0.16); }
+    .field-row label { display: block; margin-bottom: 6px; }
+    .live-result { margin-top: 24px; }
+    .live-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+    .live-place { font-size: 13px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); font-weight: 700; margin-bottom: 4px; }
 </style>
-</head>
-<body>
-<div class="wrap">
-  <a class="back" href="/dashboard">&larr; Dashboard</a>
-  <h1>Live AQI estimate</h1>
-  <p class="sub">Type any city or town in India to get an estimate of its air quality based on the last 24 hours.</p>
+{% endblock %}
 
-  <form id="f">
-    <input id="place" type="text" placeholder="e.g. Mysuru, Hubballi, Pune" required>
-    <button id="go" type="submit">Check</button>
-  </form>
-
-  <div class="card" id="out" hidden></div>
+{% block content %}
+<div class="page-head">
+    <div class="eyebrow">Live estimate</div>
+    <h1>Live air quality</h1>
+    <p>Type any city or town in India. We average the last 24 hours of pollution data for that place and run it through our trained Random Forest model to estimate the AQI.</p>
 </div>
 
+<div class="card">
+    <form id="liveForm" class="field-row" autocomplete="off">
+        <div class="grow">
+            <label for="place">City or town</label>
+            <input type="text" id="place" name="place" placeholder="e.g. Mysuru, Hubballi, Pune" required>
+        </div>
+        <button class="btn" type="submit" id="go">Check AQI</button>
+    </form>
+    <p class="how"><b>How it works:</b> place name &rarr; location &rarr; last 24 hours of pollutant readings &rarr; our model &rarr; AQI on the Indian scale.</p>
+</div>
+
+<div id="out" class="live-result" hidden></div>
+{% endblock %}
+
+{% block scripts %}
 <script>
-const form = document.getElementById("f");
-const input = document.getElementById("place");
-const btn = document.getElementById("go");
-const out = document.getElementById("out");
+(function () {
+    var form = document.getElementById('liveForm');
+    var input = document.getElementById('place');
+    var btn = document.getElementById('go');
+    var out = document.getElementById('out');
 
-function el(tag, cls, text) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
-}
+    var INFO = {
+        "PM2.5": ["Fine particles (PM2.5)", "µg/m³"],
+        "PM10": ["Coarse particles (PM10)", "µg/m³"],
+        "NO": ["Nitric oxide (NO)", "µg/m³"],
+        "NO2": ["Nitrogen dioxide (NO2)", "µg/m³"],
+        "NH3": ["Ammonia (NH3)", "µg/m³"],
+        "CO": ["Carbon monoxide (CO)", "mg/m³"],
+        "SO2": ["Sulphur dioxide (SO2)", "µg/m³"]
+    };
+    var COLORS = ["#4caf50", "#8bc34a", "#ffc107", "#ff9800", "#d9382b", "#9c27b0"];
+    var EDGES = [0, 50, 100, 200, 300, 400, 500];
 
-form.addEventListener("submit", async (ev) => {
-  ev.preventDefault();
-  const place = input.value.trim();
-  if (!place) return;
-
-  btn.disabled = true;
-  out.hidden = false;
-  out.replaceChildren(el("p", "", "Fetching live data..."));
-
-  try {
-    const res = await fetch("/api/live?place=" + encodeURIComponent(place));
-    const d = await res.json();
-    out.replaceChildren();
-
-    if (d.error) {
-      out.append(el("p", "err", d.error));
-      return;
+    function position(aqi) {
+        var a = Math.max(0, Math.min(aqi, 500));
+        for (var i = 0; i < 6; i++) {
+            if (a <= EDGES[i + 1]) {
+                return (i + (a - EDGES[i]) / (EDGES[i + 1] - EDGES[i])) / 6 * 100;
+            }
+        }
+        return 100;
     }
 
-    const title = d.state ? d.place + ", " + d.state : d.place;
-    out.append(el("div", "place", title));
-    out.append(el("div", "aqi", String(Math.round(d.aqi))));
-
-    const cat = el("span", "cat", d.category + " (" + d.range + ")");
-    cat.style.background = d.color;
-    out.append(cat);
-
-    const grid = el("div", "grid");
-    for (const [name, val] of Object.entries(d.pollutants)) {
-      const box = el("div", "p");
-      box.append(el("b", "", name));
-      box.append(document.createTextNode(String(val)));
-      grid.append(box);
+    function el(tag, cls, text) {
+        var e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text !== undefined) e.textContent = text;
+        return e;
     }
-    out.append(grid);
 
-    out.append(el("p", "note",
-      "Live estimate from the average of the last " + d.hours_used +
-      " hours of OpenWeatherMap air pollution data, run through our trained model. " +
-      "It is an estimate, not an official CPCB reading."));
-  } catch (e) {
-    out.replaceChildren(el("p", "err", "Could not reach the server. Try again."));
-  } finally {
-    btn.disabled = false;
-  }
-});
+    function render(d) {
+        out.replaceChildren();
+
+        if (d.error) {
+            out.appendChild(el('div', 'callout error', d.error));
+            return;
+        }
+
+        var card = el('div', 'card');
+
+        var head = el('div', 'live-head');
+        var left = el('div');
+        left.appendChild(el('div', 'live-place', d.state ? d.place + ', ' + d.state : d.place));
+        left.appendChild(el('div', 'big-number num', String(Math.round(d.aqi))));
+        head.appendChild(left);
+
+        var badge = el('span', 'badge lg', d.category + ' (' + d.range + ')');
+        badge.setAttribute('data-cat', d.category);
+        badge.style.setProperty('--c', d.color);
+        head.appendChild(badge);
+        card.appendChild(head);
+
+        var wrap = el('div', 'scale-wrap');
+        var bar = el('div', 'scale-bar');
+        COLORS.forEach(function (c) {
+            var seg = el('div');
+            seg.style.background = c;
+            bar.appendChild(seg);
+        });
+        wrap.appendChild(bar);
+        var mk = el('div', 'marker');
+        mk.style.left = position(d.aqi) + '%';
+        wrap.appendChild(mk);
+        var labels = el('div', 'scale-labels');
+        labels.appendChild(el('span', '', 'Good'));
+        labels.appendChild(el('span', '', 'Severe'));
+        wrap.appendChild(labels);
+        card.appendChild(wrap);
+
+        var title = el('div', 'card-title', 'Pollutants used (24-hour average)');
+        title.style.marginTop = '28px';
+        card.appendChild(title);
+
+        var keys = Object.keys(d.pollutants);
+        var max = Math.max.apply(null, keys.map(function (k) { return d.pollutants[k]; })) || 1;
+        var bars = el('div', 'bars');
+        keys.forEach(function (k) {
+            var v = d.pollutants[k];
+            var info = INFO[k] || [k, ''];
+            var row = el('div', 'row');
+            row.appendChild(el('div', 'name', info[0]));
+            var track = el('div', 'track');
+            var fill = el('div', 'fill');
+            fill.style.width = (v / max * 100) + '%';
+            track.appendChild(fill);
+            row.appendChild(track);
+            var val = el('div', 'val num', String(v));
+            val.appendChild(el('small', '', ' ' + info[1]));
+            row.appendChild(val);
+            bars.appendChild(row);
+        });
+        card.appendChild(bars);
+
+        var note = el('div', 'callout warn',
+            'This is an estimate from ' + d.hours_used + ' hours of modelled pollution data, not an official reading. ' +
+            'It can differ from CPCB station readings by around 40 AQI points or more, so use it as a rough guide, not for health decisions.');
+        note.style.marginTop = '24px';
+        card.appendChild(note);
+
+        out.appendChild(card);
+    }
+
+    form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var place = input.value.trim();
+        if (!place) return;
+
+        btn.disabled = true;
+        out.hidden = false;
+        out.replaceChildren(el('div', 'empty', 'Fetching live data...'));
+
+        fetch('/api/live?place=' + encodeURIComponent(place))
+            .then(function (r) { return r.json(); })
+            .then(render)
+            .catch(function () { render({ error: 'Could not reach the server. Please try again.' }); })
+            .then(function () {
+                btn.disabled = false;
+                document.body.classList.remove('loading');
+            });
+    });
+})();
 </script>
-</body>
-</html>
+{% endblock %}

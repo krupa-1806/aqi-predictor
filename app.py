@@ -901,7 +901,7 @@ def api_live():
 # Live AQI page
 @app.route("/live")
 def live_page():
-    return render_template("live.html")
+       return render_template("live.html", active="live")
 
 
 # ---------------------------------------------------------------

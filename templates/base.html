@@ -195,10 +195,14 @@
 <aside class="sidebar" id="sidebar" aria-label="Main navigation">
     <a class="brand" href="/">
         <span class="brand-mark">AQI</span>
-        <span class="brand-name">AQI Predictor<small>26 Indian cities</small></span>
+        <span class="brand-name">AQI Predictor<small>Live + historical AQI</small></span>
     </a>
 
-    <div class="nav-label">Dashboard</div>
+    <div class="nav-label">Live</div>
+    <a class="nav-link {% if active == 'live' %}active{% endif %}" href="/live">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.5 4.5a10.6 10.6 0 0 0 0 15M19.5 4.5a10.6 10.6 0 0 1 0 15"/></svg>Live AQI</a>
+
+    <div class="nav-label">Historical dashboard</div>
     <a class="nav-link" data-view="predict" href="/dashboard#predict">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-4"/></svg>Predict AQI</a>
     <a class="nav-link" data-view="forecast" href="/dashboard#forecast">
@@ -213,7 +217,7 @@
         <svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.3 11l7.4-4M8.3 13l7.4 4"/></svg>Similar Cities</a>
 
     <div class="sidebar-foot">
-        Historical data, 2015 to mid 2020. Not a live air-quality service.<br>
+        Live AQI is an estimate from current pollution data. The dashboard sections use historical data, 2015 to mid 2020.<br>
         <a href="/">&larr; Project home</a>
     </div>
 </aside>
